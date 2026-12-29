@@ -37,9 +37,12 @@ npx vitest run test/auth.test.ts -t "authenticate"
 | File | Coverage |
 | --- | --- |
 | `test/auth.test.ts` | Bearer header handling, scope enforcement, claim allow-listing, valid/expired/wrong-issuer/wrong-audience/untrusted-key tokens, and configuration |
-| `test/server.test.ts` | Own loopback HTTP server; public endpoints, 401/403/405 paths, malformed authenticated JSON, initialize/list/whoami |
+| `test/server.test.ts` | Own loopback HTTP server with a mock model; public endpoints, 401/403/405 paths, role-filtered discovery and calls, no model call for unauthorized/invalid requests, allowlisted model facts, sanitized inference errors |
+| `test/foundry-model.test.ts` | Foundry config validation, request shape, HTTP-status-to-error mapping, empty/incomplete responses |
 | `test/hooks.test.ts` | Mocked Azure CLI; owned-object deletion order, ownership mismatches, Deleted items retry, and predown-only wiring |
 | `test/copilot-ingress-hook.test.ts` | Matching CIDRs and safe handling of disabled, failed, empty, and invalid feeds; Bash cases require `jq`, and PowerShell cases require `pwsh` |
+
+Offline tests never call Foundry and assert the facts sent to the model, not its prose. A live smoke test (a deployed server with real tokens, an allowed model-narrated call, and a call denied for missing role) is separate and is not performed by the automated suite.
 
 Token tests generate RSA keys and sign tokens locally with `jose`; they do not contact Entra. Hook tests do not delete real objects. Bash must be available for the Bash hook cases; PowerShell cases are included only when `pwsh` is available. On Windows, run the full suite in a compatible Bash-capable environment such as WSL. Type checking includes source and tests; build compiles the production source. There is no dedicated lint script.
 

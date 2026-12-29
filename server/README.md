@@ -11,10 +11,10 @@ Every tool requires an Entra access token with the delegated `mcp.invoke` scope 
 | Minimum access | Tools |
 | --- | --- |
 | Valid scoped token, no role required | `whoami` (safe claims and recognized roles), `echo` |
-| Tech-Adept | `inspect_mining_operation`, `list_servitors`, `inspect_servitor`, `scan_asteroid_field`, `assign_servitor`, `calculate_production_forecast` |
-| Magos | `execute_heretek_servitor`, `activate_waaagh_defense_protocol` |
+| Tech-Adept | `inspect_mining_operation`, `list_servitors`, `inspect_servitor`, `scan_asteroid_field`, `assign_servitor`, `calculate_production_forecast`, `consult_machine_spirit`, `servitor_performance_review`, `forge_world_daily_litany` |
+| Magos | `execute_heretek_servitor`, `activate_waaagh_defense_protocol`, `convene_heresy_tribunal`, `inquisitorial_audit` |
 
-Mining tools use a small fictional catalog. Commands return simulation receipts without changing any later result.
+**This is a fictional learning lab.** It demonstrates Entra delegated scopes, app-role filtering and keyless server-to-model calls; the Warhammer-flavored humor only makes it more fun. Mining tools use a tiny fictional catalog and do minimal work: they validate input, then send a few allowlisted facts to a Microsoft Foundry model (`gpt-5.4-mini` by default) that writes the whole answer as **Magos Cogitator**. Every answer ends with `Fictional Forge World lab output.` Simulations save nothing. The model never decides access: the server authorizes first, calls Foundry with its own managed identity (never the caller's token), and returns a sanitized tool error if inference fails. `whoami` and `echo` stay local and work even without Foundry.
 
 ## Recommended: deploy to Azure
 
@@ -48,7 +48,8 @@ The API validates tokens; it does not sign users in, issue tokens, or handle OAu
 | `src/config.ts` | Runtime configuration and tenant-derived issuer/JWKS URLs |
 | `src/auth.ts` | Token verification, delegated-scope enforcement, safe identity and role mapping |
 | `src/mcp-server.ts` | Diagnostics and request-scoped tool authorization |
-| `src/mining-tools.ts` | Fictional catalog and stateless mining and Magos tools |
+| `src/mining-tools.ts` | Fictional catalog and stateless tools that pass minimal facts to the model |
+| `src/foundry-model.ts`, `src/magos-persona.ts` | Keyless Foundry inference client; shared Magos Cogitator persona and per-tool scenes |
 | `src/app.ts`, `src/index.ts` | HTTP endpoints, transport, startup |
 | `test/` | Offline authentication, HTTP/MCP, and mocked cleanup-hook tests |
 | `.env.example`, `Dockerfile` | Local configuration template and container build |

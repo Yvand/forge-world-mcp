@@ -1,10 +1,13 @@
 import { createApp } from "./app.js";
 import { createEntraVerifier } from "./auth.js";
 import { loadConfig } from "./config.js";
+import { createFoundryModel, loadFoundryConfig, unconfiguredModel } from "./foundry-model.js";
 
 function main(): void {
   const config = loadConfig();
-  const app = createApp(config, createEntraVerifier(config));
+  const foundry = loadFoundryConfig();
+  const model = foundry ? createFoundryModel(foundry) : unconfiguredModel;
+  const app = createApp(config, createEntraVerifier(config), model);
 
   app.listen(config.port, config.host, () => {
     console.log(
@@ -13,6 +16,7 @@ function main(): void {
     console.log(`Expected issuer:   ${config.issuer}`);
     console.log(`Expected audience: ${config.audiences.join(", ")}`);
     console.log(`Required scope:    ${config.requiredScope}`);
+    console.log(`Foundry model:     ${foundry ? foundry.deployment : "not configured"}`);
   });
 }
 

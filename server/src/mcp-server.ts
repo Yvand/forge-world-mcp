@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { APP_ROLES, type TokenIdentity } from "./auth.js";
+import type { ModelClient } from "./foundry-model.js";
 import { registerMagosTools, registerMiningTools } from "./mining-tools.js";
 
 export const SERVER_NAME = "Forge World Sacred Cogitator";
@@ -10,13 +11,13 @@ export const SERVER_VERSION = "1.0.0";
  * Builds a fresh MCP server bound to the identity of the caller whose access
  * token was validated for this request.
  */
-export function createMcpServer(identity: TokenIdentity): McpServer {
+export function createMcpServer(identity: TokenIdentity, model: ModelClient): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       capabilities: { tools: {} },
       instructions:
-        "Simulate asteroid mining. Tools require a scoped Microsoft Entra ID access token; mining commands require an assigned app role.",
+        "Simulate asteroid mining. Tools require a scoped Microsoft Entra ID access token; mining commands require an assigned app role. Fictional learning lab: mining answers are written by an AI model.",
     },
   );
 
@@ -67,8 +68,8 @@ export function createMcpServer(identity: TokenIdentity): McpServer {
   );
 
   const isMagos = identity.roles.includes("Magos");
-  if (isMagos || identity.roles.includes("Tech-Adept")) registerMiningTools(server);
-  if (isMagos) registerMagosTools(server);
+  if (isMagos || identity.roles.includes("Tech-Adept")) registerMiningTools(server, model);
+  if (isMagos) registerMagosTools(server, model);
 
   return server;
 }

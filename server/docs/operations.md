@@ -178,6 +178,25 @@ Run `azd env get-value <name>` from `server/` for individual values. `azd env ge
 | `MCP_ENDPOINT` | Full client endpoint including `/mcp` |
 | `MCP_PROTECTED_RESOURCE_METADATA` | Full metadata URL |
 
+### Microsoft Foundry model
+
+`azd provision` creates one Azure OpenAI account (`oai-forge-world-mcp-<token>`, local/key auth disabled) and one model deployment in `AZURE_LOCATION`, and grants the Container App's managed identity `Cognitive Services OpenAI User` on the account. No API keys are used. Override with `azd env set` and re-provision:
+
+| azd value | Default |
+| --- | --- |
+| `FOUNDRY_MODEL_NAME` | `gpt-5.4-mini` |
+| `FOUNDRY_MODEL_VERSION` | `2026-03-17` |
+| `FOUNDRY_DEPLOYMENT_NAME` | `magos-cogitator` |
+| `FOUNDRY_DEPLOYMENT_SKU` | `GlobalStandard` (pay-per-token; may process data outside the region) |
+| `FOUNDRY_DEPLOYMENT_CAPACITY` | `10` (thousand tokens per minute) |
+| `FOUNDRY_TOKEN_SCOPE` | `https://cognitiveservices.azure.com/.default` |
+
+Outputs: `FOUNDRY_ACCOUNT_NAME`, `FOUNDRY_ENDPOINT`, `FOUNDRY_DEPLOYMENT`, `FOUNDRY_MODEL`.
+
+**Prerequisites not verified by this repository:** model/version/SKU availability and quota vary by region and subscription (a region without quota fails provisioning; change region, SKU, model or capacity explicitly) and model lifecycle changes, so check the [model availability](https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability) and [retirement schedule](https://learn.microsoft.com/azure/foundry/openai/concepts/model-retirement-schedule) pages before deploying. **Cost:** you pay per token on top of the other Azure resources; check current [pricing](https://azure.microsoft.com/pricing/details/azure-openai/). Token and retry limits reduce but do not guarantee a spend ceiling. RBAC can take a few minutes to propagate; an `auth` tool error right after provisioning usually resolves itself.
+
+**Tool errors:** inference failures return a sanitized error (`not configured`, identity rejected, throttled, timed out, unavailable, or no usable answer). Prompts and outputs are never logged, only an error category.
+
 ## Update an Azure deployment
 
 **Goal:** apply changes to an existing deployment. Select the intended azd environment and run commands from `server/`.
@@ -216,6 +235,11 @@ Changing this flag does not transfer ownership or delete registrations; switchin
 | `PORT` | `3000` | Integer listener port, 1-65535 |
 | `HOST` | `127.0.0.1` | Listener address; container deployment sets `0.0.0.0` |
 | `PUBLIC_BASE_URL` | `http://<HOST>:<PORT>` | Public resource/metadata/challenge base URL, without `/mcp`; trailing slashes are removed |
+| `FOUNDRY_ENDPOINT` | Unset | Azure OpenAI v1 base URL, e.g. `https://<account>.openai.azure.com/openai/v1/`; set with `FOUNDRY_DEPLOYMENT`. Unset means model-narrated tools return a "not configured" error |
+| `FOUNDRY_DEPLOYMENT` | Unset | Model deployment name |
+| `FOUNDRY_TOKEN_SCOPE` | `https://cognitiveservices.azure.com/.default` | Entra scope requested for the Foundry endpoint |
+| `AZURE_CLIENT_ID` | Unset | Client ID of the user-assigned managed identity (set by Bicep); locally, leave unset to use `az login` |
+| `FOUNDRY_TIMEOUT_MS`, `FOUNDRY_MAX_RETRIES`, `FOUNDRY_MAX_OUTPUT_TOKENS` | `30000`, `2`, `1500` | Per-attempt timeout, SDK retries for 429/5xx/connection errors, and output-token cap |
 
 `ENTRA_COPILOT_CLIENT_APP_ID` is an **azd-generated output**, not a runtime server setting. `REQUESTED_SCOPE` in the guides is a test convention, not a setting read by the server. For automatic registration creation, the deployment module derives tenant/audience and uses `MCP_REQUIRED_SCOPE` when exposing the API scope.
 
@@ -305,6 +329,8 @@ azd down
 **The Entra hook runs before teardown confirmation.** Generated registrations may already be permanently purged even if you cancel the confirmation or Azure deletion fails. Set `ENTRA_PURGE_ON_DOWN=false` before invoking `azd down` if you need to retain them.
 
 The generated Web client is shared by Cowork and the declarative agent: deleting it prevents future sign-in/token refresh for **both** and may interrupt existing use. The hook removes neither client-specific developer-portal auth configs nor installed Microsoft 365 apps; manage those separately.
+
+The Foundry account is deleted with the resource group but Azure keeps deleted Cognitive Services accounts for a retention period, and the same account name cannot be reused until it is purged (see [recover or purge](https://learn.microsoft.com/azure/ai-services/recover-purge-resources)). Cleanup does not purge it automatically.
 
 Review `azd` confirmation prompts; do not bypass them without verifying the deletion scope. `azd down` removes the Azure resources, including the registry and its images. It is not enough to stop the Container App if you want to remove all deployed resources.
 

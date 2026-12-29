@@ -7,6 +7,7 @@ import {
   type TokenIdentity,
 } from "./auth.js";
 import type { AppConfig } from "./config.js";
+import { unconfiguredModel, type ModelClient } from "./foundry-model.js";
 import { createMcpServer, SERVER_NAME, SERVER_VERSION } from "./mcp-server.js";
 
 declare module "express-serve-static-core" {
@@ -21,7 +22,11 @@ function jsonRpcError(code: number, message: string) {
   return { jsonrpc: "2.0" as const, error: { code, message }, id: null };
 }
 
-export function createApp(config: AppConfig, verify: JwtVerifier) {
+export function createApp(
+  config: AppConfig,
+  verify: JwtVerifier,
+  model: ModelClient = unconfiguredModel,
+) {
   const app = express();
   app.disable("x-powered-by");
 
@@ -96,7 +101,7 @@ export function createApp(config: AppConfig, verify: JwtVerifier) {
     async (req: Request, res: Response) => {
       // Stateless mode: a server + transport pair per request, scoped to the
       // identity that was just validated.
-      const server = createMcpServer(req.identity!);
+      const server = createMcpServer(req.identity!, model);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
