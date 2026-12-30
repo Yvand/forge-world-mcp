@@ -246,6 +246,22 @@ To check role enforcement, [assign a role](entra-app-registrations.md#assign-min
 
 A malformed or expired token should yield **401 `invalid_token`**. An otherwise valid token for this API that lacks the required delegated scope yields **403 `insufficient_scope`**, with the short required scope in the challenge. Obtaining that latter token may require a separate allowed scope/permission configuration; the offline suite provides a reproducible 403 check without altering your registrations. A Graph token is a wrong-audience 401 test, not a missing-scope 403 test.
 
+### Optional: use MCP Inspector
+
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) can call the tools interactively with the same token. It is not part of the automated suite, and its own OAuth sign-in is not supported here: Entra does not offer the dynamic client registration it expects, so supply the bearer token yourself.
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the Inspector UI:
+
+1. Set **Transport Type** to **Streamable HTTP** and **URL** to the full endpoint including `/mcp` (`azd env get-value MCP_ENDPOINT`, or `http://127.0.0.1:3000/mcp` locally).
+2. Under **Authentication**, add the custom header `Authorization` with the value `Bearer <token>`, using a token from step 3. Do not paste it anywhere else.
+3. Connect, then use **Tools > List Tools** and run `whoami`, `echo` or a mining tool.
+
+Tokens last about an hour; reconnect with a fresh token on `401`. Model-narrated tools return a sanitized "not configured" error unless Foundry is configured ([Foundry model](operations.md#microsoft-foundry-model)). Inspector stores connection settings, including headers, in the browser; clear them when finished.
+
 After checking, clear the terminal variable:
 
 ```bash
