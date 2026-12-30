@@ -84,7 +84,7 @@ export function loadFoundryConfig(env: NodeJS.ProcessEnv = process.env): Foundry
     managedIdentityClientId: env.AZURE_CLIENT_ID?.trim() || undefined,
     timeoutMs: positiveInt(env, "FOUNDRY_TIMEOUT_MS", 30_000, 1000),
     maxRetries: positiveInt(env, "FOUNDRY_MAX_RETRIES", 2, 0),
-    maxOutputTokens: positiveInt(env, "FOUNDRY_MAX_OUTPUT_TOKENS", 1500, 100),
+    maxOutputTokens: positiveInt(env, "FOUNDRY_MAX_OUTPUT_TOKENS", 600, 100),
   };
 }
 

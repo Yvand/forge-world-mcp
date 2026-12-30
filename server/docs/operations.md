@@ -239,7 +239,7 @@ Changing this flag does not transfer ownership or delete registrations; switchin
 | `FOUNDRY_DEPLOYMENT` | Unset | Model deployment name |
 | `FOUNDRY_TOKEN_SCOPE` | `https://cognitiveservices.azure.com/.default` | Entra scope requested for the Foundry endpoint |
 | `AZURE_CLIENT_ID` | Unset | Client ID of the user-assigned managed identity (set by Bicep); locally, leave unset to use `az login` |
-| `FOUNDRY_TIMEOUT_MS`, `FOUNDRY_MAX_RETRIES`, `FOUNDRY_MAX_OUTPUT_TOKENS` | `30000`, `2`, `1500` | Per-attempt timeout, SDK retries for 429/5xx/connection errors, and output-token cap |
+| `FOUNDRY_TIMEOUT_MS`, `FOUNDRY_MAX_RETRIES`, `FOUNDRY_MAX_OUTPUT_TOKENS` | `30000`, `2`, `600` | Per-attempt timeout, SDK retries for 429/5xx/connection errors, and output-token cap |
 
 `ENTRA_COPILOT_CLIENT_APP_ID` is an **azd-generated output**, not a runtime server setting. `REQUESTED_SCOPE` in the guides is a test convention, not a setting read by the server. For automatic registration creation, the deployment module derives tenant/audience and uses `MCP_REQUIRED_SCOPE` when exposing the API scope.
 
