@@ -190,6 +190,7 @@ Run `azd env get-value <name>` from `server/` for individual values. `azd env ge
 | `FOUNDRY_DEPLOYMENT_SKU` | `GlobalStandard` (pay-per-token; may process data outside the region) |
 | `FOUNDRY_DEPLOYMENT_CAPACITY` | `10` (thousand tokens per minute) |
 | `FOUNDRY_TOKEN_SCOPE` | `https://cognitiveservices.azure.com/.default` |
+| `FOUNDRY_REASONING_EFFORT` | `omit` (`omit` leaves the `reasoning` parameter unset) |
 
 Outputs: `FOUNDRY_ACCOUNT_NAME`, `FOUNDRY_ENDPOINT`, `FOUNDRY_DEPLOYMENT`, `FOUNDRY_MODEL`.
 
@@ -238,6 +239,7 @@ Changing this flag does not transfer ownership or delete registrations; switchin
 | `FOUNDRY_ENDPOINT` | Unset | Azure OpenAI v1 base URL, e.g. `https://<account>.openai.azure.com/openai/v1/`; set with `FOUNDRY_DEPLOYMENT`. Unset means model-narrated tools return a "not configured" error |
 | `FOUNDRY_DEPLOYMENT` | Unset | Model deployment name |
 | `FOUNDRY_TOKEN_SCOPE` | `https://cognitiveservices.azure.com/.default` | Entra scope requested for the Foundry endpoint |
+| `FOUNDRY_REASONING_EFFORT` | `omit` | Responses API effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`; use `omit` to leave the reasoning parameter unset |
 | `AZURE_CLIENT_ID` | Unset | Client ID of the user-assigned managed identity (set by Bicep); locally, leave unset to use `az login` |
 | `FOUNDRY_TIMEOUT_MS`, `FOUNDRY_MAX_RETRIES`, `FOUNDRY_MAX_OUTPUT_TOKENS` | `30000`, `2`, `600` | Per-attempt timeout, SDK retries for 429/5xx/connection errors, and output-token cap |
 

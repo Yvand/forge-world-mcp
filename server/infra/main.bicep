@@ -89,6 +89,19 @@ param foundryDeploymentCapacity int = 10
 @description('Microsoft Entra token scope for the Foundry endpoint.')
 param foundryTokenScope string = 'https://cognitiveservices.azure.com/.default'
 
+@allowed([
+  'omit'
+  'none'
+  'minimal'
+  'low'
+  'medium'
+  'high'
+  'xhigh'
+  'max'
+])
+@description('Responses API reasoning effort. omit leaves the reasoning parameter unset.')
+param foundryReasoningEffort string = 'omit'
+
 @description('Set by azd. True when the container app already exists, so the current image is preserved across provisions.')
 param mcpExists bool = false
 
@@ -349,6 +362,7 @@ module containerApp 'br/public:avm/res/app/container-app:0.23.0' = {
           { name: 'FOUNDRY_ENDPOINT', value: foundryModel.outputs.endpoint }
           { name: 'FOUNDRY_DEPLOYMENT', value: foundryModel.outputs.deploymentName }
           { name: 'FOUNDRY_TOKEN_SCOPE', value: foundryTokenScope }
+          { name: 'FOUNDRY_REASONING_EFFORT', value: foundryReasoningEffort }
           { name: 'AZURE_CLIENT_ID', value: containerAppIdentity.outputs.clientId }
         ]
         // Custom probes target /healthz. They're defined unconditionally; on the

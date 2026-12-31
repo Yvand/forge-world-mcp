@@ -21,9 +21,12 @@ describe("loadFoundryConfig", () => {
       deployment: "magos",
       maxRetries: 2,
     });
+    expect(loadFoundryConfig(env)).not.toHaveProperty("reasoningEffort");
     expect(() => loadFoundryConfig({ FOUNDRY_ENDPOINT: env.FOUNDRY_ENDPOINT } as NodeJS.ProcessEnv)).toThrow("together");
     expect(() => loadFoundryConfig({ ...env, FOUNDRY_ENDPOINT: "http://evil.example" } as NodeJS.ProcessEnv)).toThrow("https");
     expect(() => loadFoundryConfig({ ...env, FOUNDRY_MAX_RETRIES: "x" } as NodeJS.ProcessEnv)).toThrow("FOUNDRY_MAX_RETRIES");
+    expect(() => loadFoundryConfig({ ...env, FOUNDRY_REASONING_EFFORT: "fast" } as NodeJS.ProcessEnv)).toThrow("FOUNDRY_REASONING_EFFORT");
+    expect(loadFoundryConfig({ ...env, FOUNDRY_REASONING_EFFORT: "omit" } as NodeJS.ProcessEnv)).not.toHaveProperty("reasoningEffort");
   });
 });
 
@@ -35,6 +38,25 @@ describe("createFoundryModel", () => {
     expect(body).toMatchObject({ model: "magos", store: false, input: expect.stringContaining('"a":1') });
     expect(body.instructions).toContain("Magos Cogitator");
     expect(body.instructions).toContain("Test scene");
+    expect(body).not.toHaveProperty("reasoning");
+  });
+
+  it("supports configurable reasoning effort", async () => {
+    const highEnv = { ...env, FOUNDRY_REASONING_EFFORT: "high" } as NodeJS.ProcessEnv;
+    const high = modelWith(() => ({ status: "completed", output_text: " Hail. " }));
+    const highModel = createFoundryModel(loadFoundryConfig(highEnv)!, high.client);
+    await highModel.narrate({ scene: "Test scene", facts: {} });
+    const body = vi.mocked(high.client.responses.create).mock.calls[0]![0] as Record<string, unknown>;
+    expect(body.reasoning).toEqual({ effort: "high" });
+  });
+
+  it("can omit the reasoning parameter", async () => {
+    const omitEnv = { ...env, FOUNDRY_REASONING_EFFORT: "omit" } as NodeJS.ProcessEnv;
+    const omitted = modelWith(() => ({ status: "completed", output_text: " Hail. " }));
+    const omittedModel = createFoundryModel(loadFoundryConfig(omitEnv)!, omitted.client);
+    await omittedModel.narrate({ scene: "Test scene", facts: {} });
+    const body = vi.mocked(omitted.client.responses.create).mock.calls[0]![0] as Record<string, unknown>;
+    expect(body).not.toHaveProperty("reasoning");
   });
 
   it.each([

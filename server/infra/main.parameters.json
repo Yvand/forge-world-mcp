@@ -68,6 +68,9 @@
     "foundryTokenScope": {
       "value": "${FOUNDRY_TOKEN_SCOPE=https://cognitiveservices.azure.com/.default}"
     },
+    "foundryReasoningEffort": {
+      "value": "${FOUNDRY_REASONING_EFFORT=omit}"
+    },
     "mcpExists": {
       "value": "${SERVICE_MCP_RESOURCE_EXISTS=false}"
     }

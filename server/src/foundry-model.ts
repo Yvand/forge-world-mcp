@@ -47,9 +47,29 @@ export interface FoundryConfig {
   timeoutMs: number;
   maxRetries: number;
   maxOutputTokens: number;
+  reasoningEffort?: FoundryReasoningEffort;
 }
 
+export type FoundryReasoningEffort =
+  | "none"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
+
 const MAX_FACTS_CHARS = 4000;
+
+const REASONING_EFFORTS: readonly FoundryReasoningEffort[] = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
 
 function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number, min = 1): number {
   const raw = env[name]?.trim();
@@ -77,6 +97,14 @@ export function loadFoundryConfig(env: NodeJS.ProcessEnv = process.env): Foundry
   if (url.protocol !== "https:" && !(isLocal && url.protocol === "http:")) {
     throw new Error("FOUNDRY_ENDPOINT must use https.");
   }
+  const reasoningEffortValue = env.FOUNDRY_REASONING_EFFORT?.trim().toLowerCase();
+  if (reasoningEffortValue === "omit") {
+    // Leave the field out; some models do not support the Responses API reasoning parameter.
+  } else if (reasoningEffortValue && !REASONING_EFFORTS.includes(reasoningEffortValue as FoundryReasoningEffort)) {
+    throw new Error(
+      `Invalid FOUNDRY_REASONING_EFFORT value. Use omit or one of: ${REASONING_EFFORTS.join(", ")}.`,
+    );
+  }
   return {
     endpoint: endpoint.replace(/\/+$/, "") + "/",
     deployment,
@@ -85,6 +113,11 @@ export function loadFoundryConfig(env: NodeJS.ProcessEnv = process.env): Foundry
     timeoutMs: positiveInt(env, "FOUNDRY_TIMEOUT_MS", 30_000, 1000),
     maxRetries: positiveInt(env, "FOUNDRY_MAX_RETRIES", 2, 0),
     maxOutputTokens: positiveInt(env, "FOUNDRY_MAX_OUTPUT_TOKENS", 600, 100),
+    ...(!reasoningEffortValue
+      ? {}
+      : reasoningEffortValue === "omit"
+        ? {}
+        : { reasoningEffort: reasoningEffortValue as FoundryReasoningEffort }),
   };
 }
 
@@ -137,7 +170,9 @@ export function createFoundryModel(config: FoundryConfig, client?: OpenAI): Mode
           instructions: `${MAGOS_COGITATOR_INSTRUCTIONS}\n\nScene: ${scene}`,
           input: `<facts>\n${serialized}\n</facts>`,
           max_output_tokens: config.maxOutputTokens,
-          reasoning: { effort: "low" },
+          ...(config.reasoningEffort
+            ? { reasoning: { effort: config.reasoningEffort } }
+            : {}),
           store: false,
         });
         const text = response.status === "completed" ? response.output_text?.trim() : "";
