@@ -100,10 +100,10 @@ Never print tokens, enable shell tracing for these commands, commit them, or pas
 
 **Goal:** interactively connect to the running server, discover tools, and verify calls using your delegated identity.
 
-The steps below use [MCP Inspector](https://github.com/modelcontextprotocol/inspector) **2.21.0**. It requires Node.js `^22.23.4`, `^24.22.1`, or `>=26.12.1`, which is more specific than the server's Node 24+ requirement. `npx` may prompt to download the package. Run Inspector on a trusted machine and keep its UI bound to localhost.
+The steps below were written using [MCP Inspector](https://github.com/modelcontextprotocol/inspector) **2.21.0**. MCP Inspector requires Node.js, and 2.21.0 supports Node.js `^22.23.4`, `^24.22.1`, or `>=26.12.1`. Use `npx` command below to run the latest MCP Inspector release.
 
 ```bash
-npx @modelcontextprotocol/inspector@2.21.0
+npx @modelcontextprotocol/inspector
 ```
 
 Open the local URL printed by Inspector. In the UI:
