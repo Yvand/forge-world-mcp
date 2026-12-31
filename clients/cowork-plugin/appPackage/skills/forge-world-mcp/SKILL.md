@@ -15,7 +15,7 @@ servitors, or simulate assigning a servitor. Respond to their actual request;
 these examples do not require extra tool calls.
 
 For mining requests, select the relevant discovered tool and use IDs returned
-by the connector. Report only returned results. Assignments and Magos commands
+by the connector. Mining answers are fictional, AI-written Magos Cogitator narration; present them as returned without adding facts. Assignments and Magos commands
 are simulations and save nothing. If a mining tool is unavailable, explain
 that the user may need an Entra app role. The server enforces access.
 

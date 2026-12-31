@@ -11,6 +11,7 @@ import {
 import { createApp } from "../src/app.js";
 import type { JwtVerifier } from "../src/auth.js";
 import { loadConfig } from "../src/config.js";
+import { FoundryError, type ModelClient, type NarrationRequest } from "../src/foundry-model.js";
 
 const config = loadConfig({
   ENTRA_TENANT_ID: "tenant-id",
@@ -19,7 +20,18 @@ const config = loadConfig({
   PUBLIC_BASE_URL: "http://mcp.test",
 } as NodeJS.ProcessEnv);
 
+const modelCalls: NarrationRequest[] = [];
+let modelFailure: FoundryError | undefined;
+const mockModel: ModelClient = {
+  async narrate(request) {
+    modelCalls.push(request);
+    if (modelFailure) throw modelFailure;
+    return `Praise the Omnissiah. ${JSON.stringify(request.facts)}`;
+  },
+};
+
 let httpServer: Server;
+let testVerify: JwtVerifier;
 let baseUrl: string;
 let sign: (claims: Record<string, unknown>) => Promise<string>;
 
@@ -38,7 +50,7 @@ beforeAll(async () => {
       .setExpirationTime("5m")
       .sign(privateKey);
 
-  const verify: JwtVerifier = async (token) => {
+  const verify: JwtVerifier = testVerify = async (token) => {
     const { payload } = await jwtVerify(token, jwks, {
       issuer: config.issuer,
       audience: config.audiences,
@@ -47,7 +59,7 @@ beforeAll(async () => {
     return payload;
   };
 
-  httpServer = createApp(config, verify).listen(0, "127.0.0.1");
+  httpServer = createApp(config, verify, mockModel).listen(0, "127.0.0.1");
   await new Promise((resolve) => httpServer.once("listening", resolve));
   baseUrl = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
 });
@@ -196,13 +208,17 @@ describe("authenticated stateless MCP", () => {
   });
 
   const diagnostics = ["echo", "whoami"];
-  const mining = [
+  const mining: string[] = [
     "inspect_mining_operation", "list_servitors", "inspect_servitor",
     "scan_asteroid_field", "assign_servitor", "calculate_production_forecast",
+    "consult_machine_spirit", "servitor_performance_review", "forge_world_daily_litany",
   ];
-  const magos = ["execute_heretek_servitor", "activate_waaagh_defense_protocol"];
+  const magos: string[] = [
+    "execute_heretek_servitor", "activate_waaagh_defense_protocol",
+    "convene_heresy_tribunal", "inquisitorial_audit",
+  ];
 
-  it.each([
+  it.each<{ roles: unknown; allowed: string[]; denied: string[] }>([
     { roles: undefined, allowed: [], denied: [...mining, ...magos] },
     { roles: "Magos", allowed: [], denied: [...mining, ...magos] },
     { roles: ["Magos", 1], allowed: [], denied: [...mining, ...magos] },
@@ -216,6 +232,7 @@ describe("authenticated stateless MCP", () => {
     expect(result.tools.map(({ name }) => name).sort()).toEqual([...diagnostics, ...allowed].sort());
     const call = (name: string, args?: Record<string, unknown>) =>
       mcpRequest(toolCall(name, args), token).then((response) => response.json());
+    modelCalls.length = 0;
     await expect(call("echo", { message: "hello" })).resolves.toMatchObject({
       result: { content: [{ text: "sub-1: hello" }] },
     });
@@ -224,18 +241,87 @@ describe("authenticated stateless MCP", () => {
         result: { isError: true, content: [{ text: expect.stringContaining(`Tool ${name} not found`) }] },
       });
     }
-    if (allowed.some((name) => name === "assign_servitor")) {
-      await expect(call("assign_servitor", { servitorId: "S-01", fieldId: "A-01" }))
-        .resolves.toMatchObject({ result: { content: [{ text: expect.stringContaining("assigned to Rust Halo") }] } });
-      await expect(call("inspect_servitor", { servitorId: "S-01" }))
-        .resolves.toMatchObject({ result: { content: [{ text: expect.stringContaining("Clank is ready") }] } });
-      await expect(call("calculate_production_forecast", { fieldId: "A-01", shifts: 3 }))
-        .resolves.toMatchObject({ result: { content: [{ text: expect.stringContaining("36 tonnes") }] } });
+    expect(modelCalls).toHaveLength(0);
+    for (const name of denied) await call(name, { servitorId: "S-01" });
+    expect(modelCalls).toHaveLength(0);
+    if (allowed.includes("assign_servitor")) {
+      const text = (r: unknown) => (r as { result: { content: { text: string }[] } }).result.content[0]!.text;
+      const forecast = text(await call("calculate_production_forecast", { fieldId: "A-01", shifts: 3 }));
+      expect(forecast).toContain('"totalTonnes":36');
+      expect(forecast).toContain("Fictional Forge World lab output.");
+      expect(modelCalls.at(-1)?.facts).toMatchObject({ totalTonnes: 36, shifts: 3 });
+      expect(text(await call("assign_servitor", { servitorId: "S-01", fieldId: "A-01" })))
+        .toContain("Rust Halo");
+      expect(modelCalls.at(-1)?.facts).toMatchObject({ saved: false });
     }
-    if (allowed.some((name) => name === "activate_waaagh_defense_protocol")) {
-      await expect(call("activate_waaagh_defense_protocol")).resolves.toMatchObject({
-        result: { content: [{ text: expect.stringContaining("Simulation receipt") }] },
-      });
+    if (allowed.includes("convene_heresy_tribunal")) {
+      await call("activate_waaagh_defense_protocol");
+      await call("convene_heresy_tribunal", { servitorId: "S-03" });
+      expect(modelCalls.at(-1)?.facts).toMatchObject({ servitor: { id: "S-03" }, saved: false });
+    }
+  });
+});
+
+describe("model-narrated tools", () => {
+  const callAs = async (name: string, args: Record<string, unknown>) => {
+    const token = await sign({ sub: "sub-secret", scp: "mcp.invoke", roles: ["Magos"], name: "Secret Name" });
+    const response = await mcpRequest(toolCall(name, args), token);
+    return (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+  };
+
+  it("sends only allowlisted facts, never identity or tokens", async () => {
+    modelCalls.length = 0;
+    await callAs("consult_machine_spirit", { targetId: "S-02" });
+    const sent = JSON.stringify(modelCalls);
+    expect(modelCalls).toHaveLength(1);
+    expect(sent).toContain("Click");
+    expect(sent).not.toMatch(/sub-secret|Secret Name|Bearer|eyJ/);
+  });
+
+  it("rejects invalid input locally without calling the model", async () => {
+    modelCalls.length = 0;
+    for (const [name, args] of [
+      ["inspect_servitor", { servitorId: "nope" }],
+      ["scan_asteroid_field", { fieldId: "nope" }],
+      ["assign_servitor", { servitorId: "S-03", fieldId: "A-01" }],
+      ["execute_heretek_servitor", { servitorId: "S-01" }],
+      ["consult_machine_spirit", { targetId: "nope" }],
+    ] as const) {
+      const { result } = await callAs(name, args);
+      expect(result.isError).toBe(true);
+    }
+    expect(modelCalls).toHaveLength(0);
+  });
+
+  it("returns a sanitized tool error when inference fails", async () => {
+    modelFailure = new FoundryError("throttled");
+    try {
+      const { result } = await callAs("list_servitors", {});
+      expect(result.isError).toBe(true);
+      expect(result.content[0]!.text).toBe("The Magos Cogitator model is throttled. Try again shortly.");
+    } finally {
+      modelFailure = undefined;
+    }
+  });
+
+  it("keeps whoami and echo working when Foundry is not configured", async () => {
+    const server = createApp(config, testVerify).listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+    const token = await sign({ sub: "sub-1", scp: "mcp.invoke", roles: ["Magos"] });
+    const call = (name: string, args: Record<string, unknown>) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+        body: JSON.stringify(toolCall(name, args)),
+      }).then((r) => r.json() as Promise<{ result: { isError?: boolean; content: { text: string }[] } }>);
+    try {
+      expect((await call("echo", { message: "hi" })).result.content[0]!.text).toBe("sub-1: hi");
+      const failed = await call("list_servitors", {});
+      expect(failed.result.isError).toBe(true);
+      expect(failed.result.content[0]!.text).toContain("not configured");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
     }
   });
 });

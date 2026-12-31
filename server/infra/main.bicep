@@ -70,6 +70,38 @@ param logAnalyticsRetentionInDays int = 30
 @description('Daily ingestion cap for Log Analytics, in GB. Guards against unexpected cost.')
 param logAnalyticsDailyQuotaGb int = 1
 
+@description('Foundry model name used for Magos Cogitator narration.')
+param foundryModelName string = 'gpt-5.4-mini'
+
+@description('Foundry model version.')
+param foundryModelVersion string = '2026-03-17'
+
+@description('Foundry model deployment name.')
+param foundryDeploymentName string = 'magos-cogitator'
+
+@description('Foundry deployment SKU (pay-per-token). GlobalStandard may process data outside the deployment region.')
+param foundryDeploymentSku string = 'GlobalStandard'
+
+@minValue(1)
+@description('Foundry deployment capacity in thousands of tokens per minute.')
+param foundryDeploymentCapacity int = 10
+
+@description('Microsoft Entra token scope for the Foundry endpoint.')
+param foundryTokenScope string = 'https://cognitiveservices.azure.com/.default'
+
+@allowed([
+  'omit'
+  'none'
+  'minimal'
+  'low'
+  'medium'
+  'high'
+  'xhigh'
+  'max'
+])
+@description('Responses API reasoning effort. omit leaves the reasoning parameter unset.')
+param foundryReasoningEffort string = 'omit'
+
 @description('Set by azd. True when the container app already exists, so the current image is preserved across provisions.')
 param mcpExists bool = false
 
@@ -227,6 +259,23 @@ module acrPullRole 'modules/acr-pull-role.bicep' = {
   }
 }
 
+// Keyless Foundry model: the container app's managed identity gets inference-only RBAC.
+module foundryModel 'modules/foundry-model.bicep' = {
+  name: '${projectName}-foundry-${resourceToken}'
+  scope: rg
+  params: {
+    name: 'oai-${projectName}-${resourceToken}'
+    location: location
+    tags: tags
+    principalId: containerAppIdentity.outputs.principalId
+    deploymentName: foundryDeploymentName
+    modelName: foundryModelName
+    modelVersion: foundryModelVersion
+    skuName: foundryDeploymentSku
+    capacity: foundryDeploymentCapacity
+  }
+}
+
 // On the very first provision no image has been pushed yet, so a public
 // placeholder is used; `azd deploy` replaces it immediately afterwards.
 module fetchLatestImage 'modules/fetch-container-image.bicep' = {
@@ -310,6 +359,11 @@ module containerApp 'br/public:avm/res/app/container-app:0.23.0' = {
           { name: 'ENTRA_ISSUER', value: entraIssuer }
           { name: 'ENTRA_JWKS_URI', value: entraJwksUri }
           { name: 'PUBLIC_BASE_URL', value: effectiveBaseUrl }
+          { name: 'FOUNDRY_ENDPOINT', value: foundryModel.outputs.endpoint }
+          { name: 'FOUNDRY_DEPLOYMENT', value: foundryModel.outputs.deploymentName }
+          { name: 'FOUNDRY_TOKEN_SCOPE', value: foundryTokenScope }
+          { name: 'FOUNDRY_REASONING_EFFORT', value: foundryReasoningEffort }
+          { name: 'AZURE_CLIENT_ID', value: containerAppIdentity.outputs.clientId }
         ]
         // Custom probes target /healthz. They're defined unconditionally; on the
         // very first provision the placeholder image doesn't serve it, so the
@@ -375,6 +429,10 @@ output AZURE_CONTAINER_REGISTRY_NAME string = containerRegistry.outputs.name
 output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = containerAppsEnvironment.outputs.name
 output SERVICE_MCP_NAME string = containerApp.outputs.name
 output SERVICE_MCP_URI string = effectiveBaseUrl
+output FOUNDRY_ACCOUNT_NAME string = foundryModel.outputs.accountName
+output FOUNDRY_ENDPOINT string = foundryModel.outputs.endpoint
+output FOUNDRY_DEPLOYMENT string = foundryModel.outputs.deploymentName
+output FOUNDRY_MODEL string = '${foundryModelName} ${foundryModelVersion} (${foundryDeploymentSku})'
 output MCP_ENDPOINT string = '${effectiveBaseUrl}/mcp'
 output MCP_PROTECTED_RESOURCE_METADATA string = '${effectiveBaseUrl}/.well-known/oauth-protected-resource'
 output COPILOT_INGRESS_REFRESH_JOB_NAME string = enableCopilotIpRestrictions ? copilotIngressRefresh!.outputs.jobName : ''

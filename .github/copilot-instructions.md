@@ -23,6 +23,7 @@ The `server/` directory is a small TypeScript HTTP server for an OAuth-protected
 - `src/auth.ts`: validates bearer tokens against the tenant JWKS, checks issuer/audience/expiry, extracts the identity, and enforces the required delegated scope from the `scp` claim.
 - `src/mcp-server.ts`: creates an MCP server per authenticated request and registers diagnostics plus tools allowed by the caller's role.
 - `src/mining-tools.ts`: holds the fictional catalog and stateless simulator tools.
+- `src/foundry-model.ts` / `src/magos-persona.ts`: keyless (managed identity) Foundry inference client behind a `ModelClient` interface, plus the shared Magos Cogitator persona and per-tool scenes. Mining tools only validate input and pass allowlisted facts; the model writes the answer, code appends the fictional-lab notice, and failures return sanitized tool errors. Never send identity claims or tokens to the model; `whoami`/`echo` stay local. Tests inject a mock `ModelClient`.
 - `src/app.ts`: wires Express + the stateless `StreamableHTTPServerTransport`, enforces auth before body parsing, and exposes `/mcp`, `/healthz`, and the OAuth protected-resource metadata endpoint.
 - `src/index.ts`: bootstraps the app and logs the expected issuer, audience, and scope.
 - `test/*.test.ts`: verifies token validation, config handling, and authenticated HTTP/MCP request flows end-to-end.

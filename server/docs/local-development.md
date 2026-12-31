@@ -47,6 +47,8 @@ Use the short scope you exposed. The full scope belongs in your test terminal fo
 
 `dotenv` loads `.env` when the server starts. Existing process environment variables take precedence, so check for stale exported values if behavior differs from the file. `.env` is git-ignored; do not commit it or put access tokens in it.
 
+Optional: to get real model answers locally, run `az login` with an account holding `Cognitive Services OpenAI User` on your Foundry account, then set `FOUNDRY_ENDPOINT` and `FOUNDRY_DEPLOYMENT` in `.env` (see [Foundry model](operations.md#microsoft-foundry-model)). No keys are used. Without them, `whoami` and `echo` work and model-narrated tools return a "not configured" error.
+
 Leave issuer/JWKS overrides unset normally; see the [configuration reference](operations.md#server-configuration) for advanced settings.
 
 ## 3. Start the server
