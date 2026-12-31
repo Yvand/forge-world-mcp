@@ -100,7 +100,7 @@ Never print tokens, enable shell tracing for these commands, commit them, or pas
 
 **Goal:** interactively connect to the running server, discover tools, and verify calls using your delegated identity.
 
-The steps below use [MCP Inspector](https://github.com/modelcontextprotocol/inspector) **2.21.0**. It requires Node.js `^22.23.4`, `^24.22.1`, or `>=26.12.1`, which is more specific than the server's Node 24+ requirement. `npx` may prompt to download the package. Run Inspector on a trusted machine and keep its UI bound to localhost. Start it in a **second terminal** so the first terminal retains `TOKEN` for the clipboard commands and refreshes.
+The steps below use [MCP Inspector](https://github.com/modelcontextprotocol/inspector) **2.21.0**. It requires Node.js `^22.23.4`, `^24.22.1`, or `>=26.12.1`, which is more specific than the server's Node 24+ requirement. `npx` may prompt to download the package. Run Inspector on a trusted machine and keep its UI bound to localhost.
 
 ```bash
 npx @modelcontextprotocol/inspector@2.21.0
@@ -109,24 +109,8 @@ npx @modelcontextprotocol/inspector@2.21.0
 Open the local URL printed by Inspector. In the UI:
 
 1. Add a server with an ID such as `forge-world-mcp`, transport **streamable-http**, and the full endpoint including `/mcp`: `http://127.0.0.1:3000/mcp` locally, or the value of `azd env get-value MCP_ENDPOINT` for Azure. This is not the base URL used above.
-2. Open that server's **Server Settings > Custom Headers**, add `Authorization` with value `Bearer <access-token>` from step 2, and save. Use the access token, not an ID token. Copy it privately; never print it to the terminal or paste it into a public site. For example, copy the complete header value using one of these clipboard tools:
-
-   ```bash
-   # Linux: choose the clipboard tool available on your desktop.
-   printf 'Bearer %s' "$TOKEN" | wl-copy
-   # Or: printf 'Bearer %s' "$TOKEN" | xclip -selection clipboard
-   # macOS: printf 'Bearer %s' "$TOKEN" | pbcopy
-   ```
-
-   PowerShell:
-
-   ```powershell
-   Set-Clipboard -Value "Bearer $TOKEN"
-   ```
-
-3. Connect, open **Tools**, and list the tools. A valid scoped token always exposes `whoami` and `echo`; mining tools depend on the caller's role.
-4. Run `whoami` with `{}` and verify the returned identity, scopes, and recognized roles. Run `echo` with `{"message":"hello"}` and expect `<subject>: hello`. Keep identity results private.
-5. To verify role-filtered discovery and model inference, [assign a role](entra-app-registrations.md#assign-mining-roles), acquire a fresh token, replace the header, and reconnect. With **Tech-Adept**, call `inspect_mining_operation` with `{}` and verify `activate_waaagh_defense_protocol` is not listed. With **Magos**, verify both are listed and call each with `{}`. A successful model-narrated call requires [Foundry configuration](operations.md#microsoft-foundry-model); otherwise expect a sanitized error rather than a successful tool result. Simulator commands do not persist changes. Use the [shell alternative](#exercise-authenticated-mcp-requests) to check a direct call to a hidden tool.
+2. Open that server's **Server Settings > Custom Headers**, add `Authorization` with value `Bearer <access-token>` from step 2, and save. Use the access token, not an ID token, and copy it privately.
+3. Connect and open **Tools** to test all tools available to your role.
 
 Inspector's OAuth flow is not the setup documented here; supplying an Azure CLI token tests the server with that client, not the Copilot client's OAuth integration. Token lifetimes vary: if a token expires, acquire a fresh one, update the header, and reconnect.
 
