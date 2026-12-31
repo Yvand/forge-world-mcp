@@ -181,6 +181,9 @@ Use the same token on **every** request. No session ID is needed.
 Bash helper and requests:
 
 ```bash
+BASE_URL="${BASE_URL%/}"
+INITIALIZE='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke-test","version":"1.0"}}}'
+
 mcp() {
   curl -sS -i -X POST "$BASE_URL/mcp" \
     -H "authorization: Bearer $TOKEN" \
@@ -197,6 +200,15 @@ mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","argu
 PowerShell helper avoids native JSON argument quoting:
 
 ```powershell
+$BASE_URL = $BASE_URL.TrimEnd("/")
+$INITIALIZE = @{
+    jsonrpc = "2.0"; id = 1; method = "initialize"
+    params = @{
+        protocolVersion = "2025-06-18"; capabilities = @{}
+        clientInfo = @{ name = "smoke-test"; version = "1.0" }
+    }
+}
+
 function Send-Mcp {
     param([hashtable]$Request)
     $response = Invoke-WebRequest "$BASE_URL/mcp" -Method Post `
